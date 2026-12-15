@@ -7,12 +7,6 @@ import usCities from '@/lib/data/us-cities.json';
 export type LocationSelection = {country: CountryCode; region: string; city: string};
 type Place = Pick<LocationSelection, 'country' | 'region'> & {label: string};
 
-const quickPicks: Place[] = [
-  {label: 'Florida, USA', country: 'us', region: 'Florida'},
-  {label: 'India', country: 'in', region: ''},
-  {label: 'Dubai, UAE', country: 'ae', region: 'Dubai'},
-];
-
 const priorityLabels: Record<(typeof PREFERRED_COUNTRIES)[number], {name: string; group: string}> = {
   us: {name: 'USA', group: 'USA — states and DC'},
   in: {name: 'India', group: 'India — states and union territories'},
@@ -73,20 +67,6 @@ export default function LocationPicker({value, onChange}: {
           value={search} onChange={(event) => setSearch(event.target.value)}
           onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }}
           className={fieldClass} />
-        <div className="flex flex-wrap gap-2">
-          {quickPicks.map((pick) => {
-            const selected = country === pick.country && region === pick.region && !city;
-            return (
-              <button key={pick.label} type="button" aria-pressed={selected}
-                onClick={() => { choose(pick); setSearch(''); }}
-                className={`rounded-full border px-3 py-1.5 text-sm font-medium focus-visible:outline-sky-500 ${selected
-                  ? 'border-sky-700 bg-sky-700 text-white'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50'}`}>
-                {pick.label}
-              </button>
-            );
-          })}
-        </div>
         <div role="radiogroup" aria-label="Country or region"
           className="max-h-60 space-y-3 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2">
           {groups.map(({label, places}) => (

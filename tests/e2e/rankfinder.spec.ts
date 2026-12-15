@@ -41,12 +41,14 @@ test('private keys, keyword import, mixed results, history, analytics, and user 
   await expect(groups.nth(0).getByRole('radio')).toHaveCount(52);
   await expect(groups.nth(1).getByRole('radio')).toHaveCount(37);
   await expect(groups.nth(2).getByRole('radio')).toHaveCount(8);
+  await expect(locations.getByRole('radio', {name:'Entire India'})).toBeChecked();
   const search = page.getByRole('searchbox', {name:'Search locations'});
   await search.fill('Telangana');
   await expect(locations.getByRole('radio')).toHaveCount(1);
   await locations.getByRole('radio', {name:'Telangana, India'}).check();
   await expect(locationsToggle).toContainText('Telangana, India');
-  await page.getByRole('button',{name:'Dubai, UAE'}).click();
+  await search.fill('Dubai');
+  await locations.getByRole('radio', {name:'Dubai, UAE'}).check();
   await expect(locations.getByRole('radio', {name:'Dubai, UAE'})).toBeChecked();
   await city.fill('Al Barsha');
   await search.fill('Qatar');
@@ -54,7 +56,8 @@ test('private keys, keyword import, mixed results, history, analytics, and user 
   await locations.getByRole('radio', {name:'Qatar', exact:true}).check();
   await expect(city).toBeEmpty();
   await expect(locationsToggle).toContainText('Qatar');
-  await page.getByRole('button',{name:'Florida, USA'}).click();
+  await search.fill('Florida');
+  await locations.getByRole('radio', {name:'Florida, USA'}).check();
   await expect(locations.getByRole('radio', {name:'Florida, USA'})).toBeChecked();
   await city.fill('Miami');
   await locationsToggle.click();
