@@ -295,8 +295,6 @@ export default function Tracker({signOut}: {signOut: () => Promise<void>}) {
                 </label>
               </div>
 
-              <LocationPicker value={location} onChange={setLocation} />
-
               <div>
                 <label htmlFor="device" className="mb-3 block text-sm font-semibold text-slate-700">
                   Device
@@ -329,6 +327,8 @@ export default function Tracker({signOut}: {signOut: () => Promise<void>}) {
                   className="w-full rounded-3xl border border-slate-200 bg-slate-50 px-5 py-4 text-sm text-slate-900 outline-none transition focus:border-sky-400 focus:bg-white focus:ring-2 focus:ring-sky-100"
                 />
               </div>
+
+              <LocationPicker value={location} onChange={setLocation} />
 
               <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">

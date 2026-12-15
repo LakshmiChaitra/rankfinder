@@ -27,27 +27,38 @@ test('private keys, keyword import, mixed results, history, analytics, and user 
   await expect(page.getByText('SerpApi key saved.')).toBeVisible();
   expect(JSON.stringify(await (await page.request.get('/api/api-keys')).json())).not.toContain('fixture-valid');
   await page.getByRole('link',{name:'Rank Tracker'}).click();
-  const location = page.getByRole('combobox', {name:'Country or region', exact:true});
+  const locationsToggle = page.locator('summary').filter({hasText:'Locations'});
+  const locations = page.getByRole('radiogroup', {name:'Country or region', exact:true});
   const city = page.getByLabel('City or area (optional)');
-  const groups = location.locator('optgroup');
+  await expect(locationsToggle).toContainText('India');
+  await expect(locations).toBeHidden();
+  await locationsToggle.click();
+  const groups = locations.getByRole('group');
   await expect(groups).toHaveCount(4);
-  expect(await groups.evaluateAll((elements) => elements.map((group) => group.getAttribute('label')))).toEqual([
+  expect(await groups.evaluateAll((elements) => elements.map((group) => group.getAttribute('aria-label')))).toEqual([
     'USA — states and DC', 'India — states and union territories', 'UAE — emirates', 'Other countries and territories',
   ]);
-  await expect(groups.nth(0).locator('option')).toHaveCount(52);
-  await expect(groups.nth(1).locator('option')).toHaveCount(37);
-  await expect(groups.nth(2).locator('option')).toHaveCount(8);
-  await expect(groups.nth(3).getByRole('option', {name:'Qatar', exact:true})).toHaveCount(1);
-  await location.selectOption({label:'Telangana, India'});
-  await expect(location).toHaveValue('in:Telangana');
+  await expect(groups.nth(0).getByRole('radio')).toHaveCount(52);
+  await expect(groups.nth(1).getByRole('radio')).toHaveCount(37);
+  await expect(groups.nth(2).getByRole('radio')).toHaveCount(8);
+  const search = page.getByRole('searchbox', {name:'Search locations'});
+  await search.fill('Telangana');
+  await expect(locations.getByRole('radio')).toHaveCount(1);
+  await locations.getByRole('radio', {name:'Telangana, India'}).check();
+  await expect(locationsToggle).toContainText('Telangana, India');
   await page.getByRole('button',{name:'Dubai, UAE'}).click();
-  await expect(location).toHaveValue('ae:Dubai');
+  await expect(locations.getByRole('radio', {name:'Dubai, UAE'})).toBeChecked();
   await city.fill('Al Barsha');
-  await location.selectOption('fr');
+  await search.fill('Qatar');
+  await expect(locations.getByRole('radio')).toHaveCount(1);
+  await locations.getByRole('radio', {name:'Qatar', exact:true}).check();
   await expect(city).toBeEmpty();
+  await expect(locationsToggle).toContainText('Qatar');
   await page.getByRole('button',{name:'Florida, USA'}).click();
-  await expect(location).toHaveValue('us:Florida');
+  await expect(locations.getByRole('radio', {name:'Florida, USA'})).toBeChecked();
   await city.fill('Miami');
+  await locationsToggle.click();
+  await expect(locationsToggle).toContainText('Miami, Florida, USA');
   await page.getByLabel('Website URL').fill('example.com');
   await page.locator('input[type=file]').setInputFiles({name:'keywords.csv',mimeType:'text/csv',
     buffer:Buffer.from('Category,Keyword\n1,coat rack\n2,coat   rack\n3,failed query\n4,\n')});
