@@ -1,0 +1,87 @@
+import {readFile} from 'node:fs/promises';
+import {test,expect,type Page} from '@playwright/test';
+
+async function login(page: Page, user: number) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(`rankfinder-${user}@example.test`);
+  await page.getByLabel('Password').fill('fixture-password');
+  await page.getByRole('button',{name:'Sign in'}).click();
+  await expect(page.getByRole('heading',{name:'Monitor Google rankings for your website keywords.'})).toBeVisible();
+}
+
+test('private keys, keyword import, mixed results, history, analytics, and user isolation',async ({page,browser}) => {
+  const failingResponses: string[] = [];
+  const consoleErrors: string[] = [];
+  page.on('pageerror',(error)=>consoleErrors.push(error.message));
+  page.on('response',(reply)=>{
+    if (reply.url().includes('/api/') && reply.status()>=500) failingResponses.push(reply.url());
+  });
+  await page.goto('/history');
+  await expect(page).toHaveURL(/\/login/);
+  expect((await page.request.get('/api/api-keys')).status()).toBe(401);
+  await login(page,1);
+  await page.getByRole('link',{name:'API Keys'}).click();
+  const serpapi = page.locator('section').filter({has:page.getByRole('heading',{name:'SerpApi',exact:true})});
+  await serpapi.getByLabel('SerpApi API key').fill('fixture-valid-serpapi');
+  await serpapi.getByRole('button',{name:'Validate and save key'}).click();
+  await expect(page.getByText('SerpApi key saved.')).toBeVisible();
+  expect(JSON.stringify(await (await page.request.get('/api/api-keys')).json())).not.toContain('fixture-valid');
+  await page.getByRole('link',{name:'Rank Tracker'}).click();
+  const country = page.getByRole('combobox', {name:'Country', exact:true});
+  const city = page.getByLabel('City or area (optional)');
+  await expect(country.locator('optgroup').first().locator('option')).toHaveText(['USA (United States)', 'India', 'UAE (United Arab Emirates)']);
+  await expect(page.getByRole('combobox', {name:'State or union territory'}).locator('option')).toHaveCount(37);
+  await page.getByRole('button',{name:'Dubai, UAE'}).click();
+  await expect(page.getByRole('combobox', {name:'Emirate'})).toHaveValue('Dubai');
+  await expect(page.getByRole('combobox', {name:'Emirate'}).locator('option')).toHaveCount(8);
+  await city.fill('Al Barsha');
+  await country.selectOption('fr');
+  await expect(city).toBeEmpty();
+  await expect(page.getByRole('combobox', {name:'Emirate'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Florida, USA'}).click();
+  await expect(page.getByRole('combobox', {name:'State', exact:true})).toHaveValue('Florida');
+  await expect(page.getByRole('combobox', {name:'State', exact:true}).locator('option')).toHaveCount(52);
+  await city.fill('Miami');
+  await page.getByLabel('Website URL').fill('example.com');
+  await page.locator('input[type=file]').setInputFiles({name:'keywords.csv',mimeType:'text/csv',
+    buffer:Buffer.from('Category,Keyword\n1,coat rack\n2,coat   rack\n3,failed query\n4,\n')});
+  await page.getByLabel('Select Column').selectOption({label:'Keyword'});
+  await page.getByRole('button',{name:'Import Keywords'}).click();
+  await expect(page.getByLabel('Keywords (one per line)')).toHaveValue('coat rack\nfailed query');
+  const request = page.waitForRequest((req) => req.url().endsWith('/api/check-rank') && req.method() === 'POST');
+  await page.getByRole('button',{name:'Check Rankings'}).click();
+  expect((await request).postDataJSON()).toMatchObject({country:'us', region:'Florida', city:'Miami'});
+  const result = page.getByRole('row').filter({hasText:'coat rack'});
+  await expect(result).toContainText('11');
+  await expect(page.getByRole('row').filter({hasText:'failed query'})).toContainText('Provider request failed');
+  await expect(page.getByRole('heading',{name:/Miami, Florida, United States/})).toBeVisible();
+  const csvDownload = page.waitForEvent('download');
+  await page.getByRole('button',{name:'Export CSV'}).click();
+  const csv = await readFile(await (await csvDownload).path(), 'utf8');
+  expect(csv).toContain('Search location');
+  expect(csv).toContain('Miami, Florida, United States');
+  await page.getByRole('link',{name:'View saved scan'}).click();
+  await expect(page.getByRole('heading',{name:'example.com'})).toBeVisible();
+  await expect(page.getByText(/Miami, Florida, United States/)).toBeVisible();
+  const savedUrl = page.url();
+  await page.getByRole('link',{name:'View analytics'}).click();
+  await expect(page.getByRole('heading',{name:'Ranking Trends'})).toBeVisible();
+  await expect(page.getByRole('table').filter({hasText:'Average rank'})).toContainText('11.0');
+
+  const second = await browser.newContext();
+  const other = await second.newPage();
+  await login(other,2);
+  await other.goto('/api-keys');
+  await expect(other.getByText('No key saved')).toHaveCount(2);
+  const serper = other.locator('section').filter({has:other.getByRole('heading',{name:'Serper',exact:true})});
+  await serper.getByLabel('Serper API key').fill('fixture-valid-serper');
+  await serper.getByRole('button',{name:'Validate and save key'}).click();
+  await expect(other.getByText('Serper key saved.')).toBeVisible();
+  await other.goto(savedUrl);
+  await expect(other.getByRole('heading',{name:/404/})).toBeVisible();
+  await other.goto('/history');
+  await expect(other.getByText('No ranking searches yet.')).toBeVisible();
+  await second.close();
+  expect(consoleErrors).toEqual([]);
+  expect(failingResponses).toEqual([]);
+});
