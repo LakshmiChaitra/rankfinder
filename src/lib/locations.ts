@@ -28,7 +28,7 @@ export type CountryCode = (typeof COUNTRY_CODES)[number];
 
 const usStates = [
   'Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California',
-  'Colorado', 'Connecticut', 'Delaware', 'District of Columbia', 'Florida',
+  'Colorado', 'Connecticut', 'Delaware', 'District of Columbia',
   'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana',
   'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine',
   'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi',
@@ -55,7 +55,13 @@ const indiaTerritories = [
 
 const emirates = ['Dubai', 'Abu Dhabi', 'Ajman', 'Fujairah', 'Ras Al Khaimah', 'Sharjah', 'Umm Al Quwain'];
 
-export const PREFERRED_COUNTRIES: readonly CountryCode[] = ['us', 'in', 'ae'];
+export const PREFERRED_COUNTRIES = ['us', 'in', 'ae'] as const;
+
+const priorityRegions: Partial<Record<CountryCode, readonly string[]>> = {
+  us: ['Florida', ...usStates],
+  in: [...indiaStates, ...indiaTerritories],
+  ae: emirates,
+};
 
 const names = new Intl.DisplayNames(['en'], {type: 'region'});
 const codes = new Set<unknown>(COUNTRY_CODES);
@@ -69,29 +75,13 @@ export function countryName(code: CountryCode) {
   return names.of(providerCountryCode(code).toUpperCase()) ?? code.toUpperCase();
 }
 
-export function countryOptions(countries: readonly CountryCode[]) {
-  return countries.map((code) => ({
-    code, label: code === 'us' ? 'USA (United States)' :
-      code === 'ae' ? 'UAE (United Arab Emirates)' : countryName(code),
-  }));
-}
-
-export const OTHER_COUNTRIES = countryOptions(COUNTRY_CODES.filter((code) => !PREFERRED_COUNTRIES.includes(code)))
+export const OTHER_COUNTRIES = COUNTRY_CODES
+  .filter((code) => !priorityRegions[code])
+  .map((code) => ({code, label: countryName(code)}))
   .sort((a, b) => a.label.localeCompare(b.label, 'en'));
 
-export function regionGroups(country: CountryCode) {
-  switch (country) {
-    case 'us': return [
-      {label: 'Priority state', regions: ['Florida']},
-      {label: 'All other states and districts', regions: usStates.filter((region) => region !== 'Florida')},
-    ];
-    case 'in': return [
-      {label: 'States', regions: indiaStates},
-      {label: 'Union territories', regions: indiaTerritories},
-    ];
-    case 'ae': return [{label: 'Emirates', regions: emirates}];
-    default: return [];
-  }
+export function regionsForCountry(country: CountryCode) {
+  return priorityRegions[country] ?? [];
 }
 
 const aliases: Partial<Record<CountryCode, string[]>> = {
@@ -102,7 +92,7 @@ const aliases: Partial<Record<CountryCode, string[]>> = {
 };
 
 export function resolveLocation(country: CountryCode, region: unknown, city: unknown) {
-  if (typeof region !== 'string' || (region && !regionGroups(country).some((group) => group.regions.includes(region)))) {
+  if (typeof region !== 'string' || (region && !regionsForCountry(country).includes(region))) {
     throw new Error('Choose a state or emirate from the selected country.');
   }
   if (typeof city !== 'string' || city.length > 100 || /[\u0000-\u001f\u007f]/.test(city)) {

@@ -113,6 +113,14 @@ function nextSerpApiOffset(data: Payload, offset: number) {
   throw new SearchError('provider_error');
 }
 
+export function serpApiLocation(location: string) {
+  // SerpApi's catalog spells the emirate "Ras al Khaimah".
+  return location.replace(/\s*,\s*/g, ',').replace(
+    /(^|,)Ras Al Khaimah(?=,United Arab Emirates$)/i,
+    '$1Ras al Khaimah',
+  );
+}
+
 async function searchPage(provider: Provider, key: string, keyword: string, search: Search,
   cursor: number, signal: AbortSignal, fetcher: Fetch, wait: Wait, attempts = 2) {
   const country = providerCountryCode(search.country);
@@ -130,7 +138,7 @@ async function searchPage(provider: Provider, key: string, keyword: string, sear
   const query = new URLSearchParams({engine: 'google', q: keyword, gl: country, hl: 'en',
     device: search.device, api_key: key});
   if (cursor) query.set('start', String(cursor));
-  if (search.location) query.set('location', search.location.replace(/\s*,\s*/g, ','));
+  if (search.location) query.set('location', serpApiLocation(search.location));
   const body = await providerRequest(`${SERPAPI}?${query}`, {method: 'GET'}, signal, fetcher, wait, attempts);
   const status = (body.search_metadata as {status?: unknown} | undefined)?.status;
   if (status && status !== 'Success') throw new SearchError('provider_error');

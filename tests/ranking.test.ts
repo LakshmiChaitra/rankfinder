@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID, randomBytes} from 'node:crypto';
-import {OTHER_COUNTRIES, PREFERRED_COUNTRIES, regionGroups} from '../src/lib/locations';
+import {OTHER_COUNTRIES, PREFERRED_COUNTRIES, regionsForCountry} from '../src/lib/locations';
 import {matchesTarget, parseRankRequest, parseTarget} from '../src/lib/rank-input';
-import {rankKeyword, validateKey, SearchError} from '../src/lib/serp';
+import {rankKeyword, validateKey, SearchError, serpApiLocation} from '../src/lib/serp';
 import {runBatch} from '../src/lib/rank-batch';
 import {encryptKey, decryptKey} from '../src/lib/key-encryption';
 import {summarize, compareRankings} from '../src/lib/rank-analytics';
@@ -27,9 +27,9 @@ test('normalizes keywords and enforces a bounded search', () => {
 
 test('resolves state, union territory, emirate, city and nationwide locations', () => {
   assert.deepEqual(PREFERRED_COUNTRIES, ['us', 'in', 'ae']);
-  assert.deepEqual(regionGroups('us').map(({regions}) => regions.length), [1, 50]);
-  assert.deepEqual(regionGroups('in').map(({regions}) => regions.length), [28, 8]);
-  assert.equal(regionGroups('ae')[0].regions.length, 7);
+  assert.equal(regionsForCountry('us').length, 51);
+  assert.equal(regionsForCountry('in').length, 36);
+  assert.equal(regionsForCountry('ae').length, 7);
   assert.ok(OTHER_COUNTRIES.some(({code}) => code === 'qa'));
   assert.ok(OTHER_COUNTRIES.some(({code}) => code === 'br'));
   assert.equal(request({country:'us', region:'Florida', city:''}).location, 'Florida, United States');
@@ -37,6 +37,8 @@ test('resolves state, union territory, emirate, city and nationwide locations', 
   assert.equal(request({country:'in', region:'Delhi', city:'New Delhi'}).location, 'New Delhi, Delhi, India');
   assert.equal(request({country:'ae', region:'Dubai', city:''}).location, 'Dubai, United Arab Emirates');
   assert.equal(request({country:'ae', region:'Dubai', city:'Dubai'}).location, 'Dubai, Dubai, United Arab Emirates');
+  const rak = request({country:'ae', region:'Ras Al Khaimah', city:'Ras Al-Khaimah'});
+  assert.equal(serpApiLocation(rak.location), 'Ras Al-Khaimah,Ras al Khaimah,United Arab Emirates');
   assert.equal(request({country:'qa', region:'', city:'Doha'}).location, 'Doha, Qatar');
   assert.equal(request({country:'in', region:'', city:''}).location, '');
   assert.throws(() => request({country:'us', region:'Dubai'}), /selected country/);

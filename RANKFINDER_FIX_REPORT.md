@@ -23,9 +23,9 @@ Provider references: [Serper](https://serper.dev/), [Serper Playground](https://
 
 ## Search locations
 
-- The country dropdown pins USA, India, and UAE and sorts the other Google search countries and territories alphabetically. The Florida, India, and Dubai shortcuts select preset locations. The region dropdown offers the 50 U.S. states and DC, 28 Indian states and eight union territories, and seven UAE emirates. A city or local area is optional.
+- The country or region menu lists the 50 U.S. states and DC, then 28 Indian states and eight union territories, then seven UAE emirates. Nationwide options are available in each group. The other supported Google search countries and territories appear below in alphabetical order. The Florida, India, and Dubai shortcuts select preset locations. A city or local area is optional.
 - The backend validates the selected region against its country and builds a country-qualified location. Each provider request uses that geography through pagination. The result heading, saved scan, and CSV report show the submitted location. Provider responses that explicitly reject a location are shown as such and stop further requests to that provider for the scan.
-- References include the [SerpApi Google country list](https://serpapi.com/google-countries) and [SerpApi location catalog](https://serpapi.com/locations-api). Florida, Miami, Maharashtra, and Dubai were spot-checked in the location catalog. The ranking provider requests were tested with fixtures.
+- References include the [SerpApi Google country list](https://serpapi.com/google-countries) and [SerpApi location catalog](https://serpapi.com/locations-api). All 94 state, territory, and emirate presets were matched against the SerpApi location catalog. The ranking provider requests were tested with fixtures.
 
 ## Database
 

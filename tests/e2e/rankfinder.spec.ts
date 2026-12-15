@@ -27,20 +27,26 @@ test('private keys, keyword import, mixed results, history, analytics, and user 
   await expect(page.getByText('SerpApi key saved.')).toBeVisible();
   expect(JSON.stringify(await (await page.request.get('/api/api-keys')).json())).not.toContain('fixture-valid');
   await page.getByRole('link',{name:'Rank Tracker'}).click();
-  const country = page.getByRole('combobox', {name:'Country', exact:true});
+  const location = page.getByRole('combobox', {name:'Country or region', exact:true});
   const city = page.getByLabel('City or area (optional)');
-  await expect(country.locator('optgroup').first().locator('option')).toHaveText(['USA (United States)', 'India', 'UAE (United Arab Emirates)']);
-  await expect(page.getByRole('combobox', {name:'State or union territory'}).locator('option')).toHaveCount(37);
+  const groups = location.locator('optgroup');
+  await expect(groups).toHaveCount(4);
+  expect(await groups.evaluateAll((elements) => elements.map((group) => group.getAttribute('label')))).toEqual([
+    'USA — states and DC', 'India — states and union territories', 'UAE — emirates', 'Other countries and territories',
+  ]);
+  await expect(groups.nth(0).locator('option')).toHaveCount(52);
+  await expect(groups.nth(1).locator('option')).toHaveCount(37);
+  await expect(groups.nth(2).locator('option')).toHaveCount(8);
+  await expect(groups.nth(3).getByRole('option', {name:'Qatar', exact:true})).toHaveCount(1);
+  await location.selectOption({label:'Telangana, India'});
+  await expect(location).toHaveValue('in:Telangana');
   await page.getByRole('button',{name:'Dubai, UAE'}).click();
-  await expect(page.getByRole('combobox', {name:'Emirate'})).toHaveValue('Dubai');
-  await expect(page.getByRole('combobox', {name:'Emirate'}).locator('option')).toHaveCount(8);
+  await expect(location).toHaveValue('ae:Dubai');
   await city.fill('Al Barsha');
-  await country.selectOption('fr');
+  await location.selectOption('fr');
   await expect(city).toBeEmpty();
-  await expect(page.getByRole('combobox', {name:'Emirate'})).toHaveCount(0);
   await page.getByRole('button',{name:'Florida, USA'}).click();
-  await expect(page.getByRole('combobox', {name:'State', exact:true})).toHaveValue('Florida');
-  await expect(page.getByRole('combobox', {name:'State', exact:true}).locator('option')).toHaveCount(52);
+  await expect(location).toHaveValue('us:Florida');
   await city.fill('Miami');
   await page.getByLabel('Website URL').fill('example.com');
   await page.locator('input[type=file]').setInputFiles({name:'keywords.csv',mimeType:'text/csv',

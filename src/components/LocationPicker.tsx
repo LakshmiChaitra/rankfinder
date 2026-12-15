@@ -1,22 +1,29 @@
 import {
-  countryOptions, OTHER_COUNTRIES, PREFERRED_COUNTRIES, regionGroups, type CountryCode,
+  isCountryCode, OTHER_COUNTRIES, PREFERRED_COUNTRIES, regionsForCountry, type CountryCode,
 } from '@/lib/locations';
 import usCities from '@/lib/data/us-cities.json';
 
 export type LocationSelection = {country: CountryCode; region: string; city: string};
 
-const priorityOptions = countryOptions(PREFERRED_COUNTRIES);
 const quickPicks: {label: string; country: CountryCode; region: string}[] = [
   {label: 'Florida, USA', country: 'us', region: 'Florida'},
   {label: 'India', country: 'in', region: ''},
   {label: 'Dubai, UAE', country: 'ae', region: 'Dubai'},
 ];
 
-const regionLabels = {
-  us: {label: 'State', nationwide: 'Entire USA'},
-  in: {label: 'State or union territory', nationwide: 'Entire India'},
-  ae: {label: 'Emirate', nationwide: 'Entire UAE'},
+const priorityLabels: Record<(typeof PREFERRED_COUNTRIES)[number], {name: string; group: string}> = {
+  us: {name: 'USA', group: 'USA — states and DC'},
+  in: {name: 'India', group: 'India — states and union territories'},
+  ae: {name: 'UAE', group: 'UAE — emirates'},
 };
+const priorityGroups = PREFERRED_COUNTRIES.map((code) => ({
+  code, ...priorityLabels[code], regions: regionsForCountry(code),
+}));
+
+function locationValue(country: CountryCode, region: string) {
+  return region ? `${country}:${region}` : country;
+}
+
 const fieldClass = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-sky-400 focus:bg-white focus:ring-2 focus:ring-sky-100';
 
 export default function LocationPicker({value, onChange}: {
@@ -24,8 +31,6 @@ export default function LocationPicker({value, onChange}: {
   onChange: (value: LocationSelection) => void;
 }) {
   const {country, region, city} = value;
-  const groups = regionGroups(country);
-  const division = country === 'us' || country === 'in' || country === 'ae' ? regionLabels[country] : undefined;
   const cities = country === 'us' ? (usCities as Record<string, string[]>)[region] ?? [] : [];
 
   return (
@@ -50,33 +55,27 @@ export default function LocationPicker({value, onChange}: {
         })}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-2 text-sm font-medium" htmlFor="country">
-          Country
-          <select id="country" value={country} className={fieldClass}
-            onChange={(event) => onChange({country: event.target.value as CountryCode, region: '', city: ''})}>
-            <optgroup label="Priority countries">
-              {priorityOptions.map(({code, label}) => <option key={code} value={code}>{label}</option>)}
-            </optgroup>
+        <label className="grid gap-2 text-sm font-medium" htmlFor="search-region">
+          Country or region
+          <select id="search-region" value={locationValue(country, region)} className={fieldClass}
+            onChange={(event) => {
+              const [country, region = ''] = event.target.value.split(':');
+              if (isCountryCode(country)) onChange({country, region, city: ''});
+            }}>
+            {priorityGroups.map(({code, name, group, regions}) => (
+              <optgroup key={code} label={group}>
+                <option value={code}>Entire {name}</option>
+                {regions.map((region) => (
+                  <option key={region} value={locationValue(code, region)}>{region}, {name}</option>
+                ))}
+              </optgroup>
+            ))}
             <optgroup label="Other countries and territories">
               {OTHER_COUNTRIES.map(({code, label}) => <option key={code} value={code}>{label}</option>)}
             </optgroup>
           </select>
         </label>
-        {division && (
-          <label className="grid gap-2 text-sm font-medium" htmlFor="region">
-            {division.label}
-            <select id="region" value={region} className={fieldClass}
-              onChange={(event) => onChange({country, region: event.target.value, city: ''})}>
-              <option value="">{division.nationwide}</option>
-              {groups.map((group) => (
-                <optgroup key={group.label} label={group.label}>
-                  {group.regions.map((name) => <option key={name} value={name}>{name}</option>)}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="grid gap-2 text-sm font-medium sm:col-span-2" htmlFor="location">
+        <label className="grid gap-2 text-sm font-medium" htmlFor="location">
           City or area (optional)
           <input id="location" type="text" value={city} maxLength={100} placeholder="Enter a city or area"
             className={fieldClass} list={cities.length ? 'rankfinder-cities' : undefined}
